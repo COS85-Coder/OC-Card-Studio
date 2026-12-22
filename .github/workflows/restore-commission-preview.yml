@@ -1,0 +1,36 @@
+name: Restore commission preview
+
+# One-shot: docs/previews/06-commission.jpg was uploaded as Base64 text because the
+# publishing tool only accepts text content. Decode it back into a real JPEG,
+# remove the temporary files, and remove this workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/previews/.b64/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode Base64 preview into JPEG
+        run: |
+          set -euo pipefail
+          base64 -d docs/previews/.b64/06-commission.jpg.b64 > docs/previews/06-commission.jpg
+          file docs/previews/06-commission.jpg
+      - name: Remove temporary files and commit
+        run: |
+          set -euo pipefail
+          git rm -rf -q docs/previews/.b64
+          git rm -f -q .github/workflows/restore-commission-preview.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Restore binary 06-commission.jpg preview and clean up temporary files"
+          git push
