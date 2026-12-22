@@ -157,7 +157,7 @@ const DEMO_PRESETS = {
     mode: "commission",
     theme: "astral",
     commission: {
-      studioName: "ASTRAL STUDIO · 星轨画室",
+      studioName: "YOUR STUDIO · 示例画室",
       status: "OPEN",
       intro: "专注精品二次元 OC 立绘 / 官宣风头像 / 氛围插画 · 支持个人私稿与商用定制",
       tiers: [

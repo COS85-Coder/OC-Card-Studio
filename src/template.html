@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>OC 设定卡 / 扩列条 / 约稿表一键生成器 v2.0 官宣海报版（纯离线）</title>
+  <title>OC 设定卡 / 扩列条 / 约稿表一键生成器 v2.1 官宣海报版（纯离线）</title>
   <style>
     /*__INLINE_CSS__*/
   </style>
@@ -14,7 +14,7 @@
       <div class="brand-icon">OC</div>
       <div>
         <div class="brand-title">OC 设定卡 · 扩列条 · 约稿表神器</div>
-        <div class="brand-sub">v2.0 二游官宣档案海报版 · 4大构图 × 8套高颜值风格</div>
+        <div class="brand-sub">v2.1 二游官宣档案海报版 · 4大构图 × 8套高颜值风格</div>
       </div>
     </div>
 
@@ -26,7 +26,8 @@
 
     <div class="top-actions">
       <button class="btn btn-soft" id="btnLoadDemo" title="重置当前模式为示例数据">加载示例</button>
-      <button class="btn" id="btnSaveJson" title="保存当前档案为 JSON 文件">保存档案</button>
+      <button class="btn" id="btnSaveJson" title="保存当前档案为 JSON 文件（含已上传的图片）">保存档案</button>
+      <button class="btn" id="btnSaveJsonText" title="只保存文字、风格与参数，不含上传的图片，文件更小">仅保存文字配置（不含图片）</button>
       <button class="btn" id="btnLoadJson" title="读取已保存的 JSON 档案">读取档案</button>
       <input type="file" id="jsonFileInput" class="hidden-input" accept=".json,application/json" />
       <button class="btn btn-primary" id="btnExport2x">导出高清 PNG</button>
@@ -38,6 +39,8 @@
     <button class="mobile-tab-btn active" data-mview="edit">编辑内容与风格</button>
     <button class="mobile-tab-btn" data-mview="preview">实时预览与导出</button>
   </div>
+
+  <div class="ai-demo-notice" id="aiDemoNotice">🖼️ 内置示例图为 AI 生成占位图，仅供排版预览，请上传您的原创/约稿立绘替换（纯本地处理，绝不上传）</div>
 
   <main class="workspace" id="workspace" data-mobile-view="edit">
     <!-- Left Editor Pane -->
