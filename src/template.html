@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>OC 设定卡 / 扩列条 / 约稿表一键生成器 v2.0 官宣海报版（纯离线）</title>
+  <style>
+    /*__INLINE_CSS__*/
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">OC</div>
+      <div>
+        <div class="brand-title">OC 设定卡 · 扩列条 · 约稿表神器</div>
+        <div class="brand-sub">v2.0 二游官宣档案海报版 · 4大构图 × 8套高颜值风格</div>
+      </div>
+    </div>
+
+    <nav class="mode-switcher" role="tablist" aria-label="卡片模式切换">
+      <button class="mode-btn active" data-mode="oc">OC 角色设定卡</button>
+      <button class="mode-btn" data-mode="friend">二次元扩列条</button>
+      <button class="mode-btn" data-mode="commission">画师约稿价目表</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="btn btn-soft" id="btnLoadDemo" title="重置当前模式为示例数据">加载示例</button>
+      <button class="btn" id="btnSaveJson" title="保存当前档案为 JSON 文件">保存档案</button>
+      <button class="btn" id="btnLoadJson" title="读取已保存的 JSON 档案">读取档案</button>
+      <input type="file" id="jsonFileInput" class="hidden-input" accept=".json,application/json" />
+      <button class="btn btn-primary" id="btnExport2x">导出高清 PNG</button>
+    </div>
+  </header>
+
+  <!-- Mobile View Switcher -->
+  <div class="mobile-tabs">
+    <button class="mobile-tab-btn active" data-mview="edit">编辑内容与风格</button>
+    <button class="mobile-tab-btn" data-mview="preview">实时预览与导出</button>
+  </div>
+
+  <main class="workspace" id="workspace" data-mobile-view="edit">
+    <!-- Left Editor Pane -->
+    <aside class="editor-pane">
+      <!-- 1. Theme Selector (Shared across all 3 modes) -->
+      <section class="panel-section">
+        <div class="section-header">
+          <div class="section-title">视觉风格模板 <span class="section-badge">8 套一键切换</span></div>
+        </div>
+        <div class="theme-grid" id="themeGrid"></div>
+      </section>
+
+      <!-- 2. Dynamic Mode Form -->
+      <div id="modeFormContainer"></div>
+    </aside>
+
+    <!-- Right Live Preview Pane -->
+    <section class="preview-pane">
+      <div class="preview-toolbar">
+        <div class="preview-meta" id="previewMeta">当前尺寸：1200 × 1600（高清导出 2400 × 3200）</div>
+        <div class="upload-bar">
+          <button class="btn btn-sm" id="btnExport1x">导出标准 1x PNG</button>
+          <button class="btn btn-sm btn-primary" id="btnExport2xAlt">导出超清 2x PNG</button>
+        </div>
+      </div>
+      <div class="canvas-stage">
+        <canvas id="cardCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- Export Fallback Modal (for mobile browsers / long-press save) -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-card">
+      <h3>高清成品图已生成</h3>
+      <p>电脑端已自动触发下载；手机 / iPad 浏览器可直接<strong>长按下方图片保存到相册</strong>。</p>
+      <img id="exportModalImg" alt="导出的成品图" />
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <a id="exportModalDownload" class="btn btn-primary" download="OC设定卡.png">再次下载 PNG</a>
+        <button class="btn" id="btnCloseModal">关闭预览</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /*__INLINE_THEMES__*/
+    /*__INLINE_DEMO_ART__*/
+    /*__INLINE_RENDERER__*/
+    /*__INLINE_APP__*/
+  </script>
+</body>
+</html>
