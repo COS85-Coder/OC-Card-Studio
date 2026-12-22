@@ -156,10 +156,25 @@ function drawTextBlock(ctx, text, x, y, maxWidth, lineHeight, maxLines, color, f
   return lines.length * lineHeight;
 }
 
+// v2.1: shrink the font (down to 62% of its size) before falling back to ellipsis,
+// so long character / studio names stay readable instead of being cut off immediately.
+function fitFontToWidth(ctx, text, font, maxWidth) {
+  const m = /^(\s*\S+(?:\s+\S+)*?\s)(\d+(?:\.\d+)?)px\s+(.+)$/.exec(font);
+  ctx.font = font;
+  if (!m || !maxWidth) return font;
+  const size = parseFloat(m[2]);
+  const w = ctx.measureText(String(text || "")).width;
+  if (w <= maxWidth || w === 0) return font;
+  const fitted = Math.max(size * 0.62, Math.floor(size * maxWidth / w * 10) / 10);
+  const out = m[1] + fitted + "px " + m[3];
+  ctx.font = out;
+  return out;
+}
+
 function drawSingleLine(ctx, text, x, y, maxWidth, color, font, align, shadow) {
   ctx.save();
   ctx.fillStyle = color;
-  ctx.font = font;
+  fitFontToWidth(ctx, text, font, maxWidth);
   ctx.textAlign = align || "left";
   ctx.textBaseline = "top";
   if (shadow) {
@@ -355,8 +370,15 @@ function drawRadarChart(ctx, cx, cy, radius, stats, theme) {
     ctx.textAlign = Math.abs(cos) < 0.15 ? "center" : (cos > 0 ? "left" : "right");
     ctx.textBaseline = "middle";
     ctx.fillStyle = c.ink;
+    // v2.1: keep long custom dimension labels inside the chart box
+    let lbl = String(list[i].label || ("属性" + (i + 1)));
+    const lblMax = Math.abs(cos) < 0.15 ? radius * 1.6 : radius * 0.95;
     ctx.font = "700 16px " + theme.fonts.body;
-    ctx.fillText(list[i].label || ("属性" + (i + 1)), lx, ly - 8);
+    if (ctx.measureText(lbl).width > lblMax) {
+      while (lbl.length > 1 && ctx.measureText(lbl + "…").width > lblMax) lbl = lbl.slice(0, -1);
+      lbl += "…";
+    }
+    ctx.fillText(lbl, lx, ly - 8);
     ctx.fillStyle = c.accent;
     ctx.font = "700 14px " + theme.fonts.mono;
     ctx.fillText(String(list[i].value), lx, ly + 11);
@@ -951,6 +973,7 @@ async function renderOCHorizontal(ctx, W, H, oc, theme, img) {
   ctx.font = "900 110px " + theme.fonts.mono;
   ctx.fillStyle = c.ghostText;
   ctx.textBaseline = "top";
+  fitFontToWidth(ctx, String(oc.subname || "ARCHIVE").toUpperCase(), "900 110px " + theme.fonts.mono, W * 0.56 - 24);
   ctx.fillText(String(oc.subname || "ARCHIVE").toUpperCase(), W * 0.44, 24);
   ctx.restore();
 

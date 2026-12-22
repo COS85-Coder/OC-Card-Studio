@@ -50,13 +50,19 @@
     });
   }
 
-  function escapeAttr(str) {
+  // HTML-escape any user-entered string before inserting it into innerHTML (XSS safety)
+  function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
       .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
   }
+  const escapeAttr = esc;
+
+  const AI_DEMO_NOTE = "内置示例图为 AI 生成占位图，仅供排版预览，请上传您的原创/约稿立绘替换（纯本地处理，绝不上传）";
+
 
   // Render 8-Theme Grid
   function renderThemeGrid() {
@@ -98,6 +104,7 @@
           <button class="btn btn-sm btn-soft" data-ocpreset="arcane">塞蕾娜 · 复古神秘学</button>
           <button class="btn btn-sm btn-soft" data-ocpreset="street">零号糖霜 · 潮流街头</button>
         </div>
+        <p class="demo-ai-note">🖼️ ${AI_DEMO_NOTE}</p>
         <div class="field">
           <label>卡片比例</label>
           <select id="ocAspect">
@@ -364,6 +371,7 @@
           <input type="file" id="inputAvatar" class="hidden-input" accept="image/*" />
           <input type="file" id="inputBanner" class="hidden-input" accept="image/*" />
         </div>
+        <p class="demo-ai-note">🖼️ ${AI_DEMO_NOTE}</p>
         <div class="slider-grid">
           <div class="slider-item">
             <label>头像缩放 <span id="valAvZoom">${Math.round(fr.avatarZoom * 100)}%</span></label>
@@ -478,6 +486,7 @@
         <div class="section-header">
           <div class="section-title">画师 / 工作室信息</div>
         </div>
+        <p class="demo-ai-note">🖼️ ${AI_DEMO_NOTE}</p>
         <div class="field-row">
           <div class="field">
             <label>画师 / 工作室名称</label>
@@ -609,9 +618,7 @@
     const off = document.createElement("canvas");
     await renderCard(off, state, scale);
     const dataUrl = off.toDataURL("image/png");
-    const modeLabel = state.mode === "oc" ? "OC设定卡" : (state.mode === "friend" ? "二次元扩列条" : "画师约稿价目表");
-    const themeObj = getThemeById(state.theme);
-    const filename = modeLabel + "_" + themeObj.name + "_" + scale + "x.png";
+    const filename = buildExportFilename(scale);
 
     // Trigger download
     const a = document.createElement("a");
@@ -634,26 +641,74 @@
     return { width: off.width, height: off.height, filename, dataUrl };
   }
 
+  // v2.1 smart export filename: {模式名}_{角色/昵称/画室名}_{YYYYMMDD}[_1x].png
+  function sanitizeFilenamePart(str, fallback) {
+    let t = String(str == null ? "" : str)
+      .replace(/[\\/:*?"<>|#%&{}$!'@+`=;\[\]\u0000-\u001f\u007f]/g, "")
+      .replace(/\s+/g, "_")
+      .replace(/^[._]+|[._]+$/g, "");
+    if (t.length > 40) t = t.slice(0, 40);
+    return t || fallback;
+  }
+
+  function todayStamp() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return String(d.getFullYear()) + p(d.getMonth() + 1) + p(d.getDate());
+  }
+
+  function buildExportFilename(scale) {
+    const modeLabel = state.mode === "oc" ? "OC设定卡" : (state.mode === "friend" ? "二次元扩列条" : "画师约稿价目表");
+    const raw = state.mode === "oc" ? state.oc.name : (state.mode === "friend" ? state.friend.nickname : state.commission.studioName);
+    const who = sanitizeFilenamePart(raw, state.mode === "oc" ? "未命名角色" : (state.mode === "friend" ? "未命名同好" : "示例画室"));
+    return modeLabel + "_" + who + "_" + todayStamp() + (scale === 1 ? "_1x" : "") + ".png";
+  }
+
   // Save / Load Archive JSON
-  function saveJsonArchive() {
+  const IMAGE_KEYS = { oc: ["portrait"], friend: ["avatar", "banner"], commission: [] };
+
+  function downloadJson(payload, filename) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function saveJsonArchive(textOnly) {
     const payload = {
-      version: "2.0",
+      version: "2.1",
       mode: state.mode,
       theme: state.theme,
       oc: state.oc,
       friend: state.friend,
       commission: state.commission
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "OC卡片档案_" + state.mode + ".json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast("档案 JSON 已保存");
+    let suffix = "";
+    if (textOnly) {
+      // Drop embedded image data so the archive stays small
+      payload.oc = deepClone(state.oc);
+      payload.friend = deepClone(state.friend);
+      payload.commission = deepClone(state.commission);
+      delete payload.oc.portrait;
+      delete payload.friend.avatar;
+      delete payload.friend.banner;
+      if (Array.isArray(payload.commission.tiers)) {
+        payload.commission.tiers = payload.commission.tiers.map((t) => {
+          const c = Object.assign({}, t);
+          delete c.thumb;
+          return c;
+        });
+      }
+      payload.imagesOmitted = true;
+      suffix = "_仅文字";
+    }
+    downloadJson(payload, "OC卡片档案_" + state.mode + suffix + "_" + todayStamp() + ".json");
+    showToast(textOnly ? "已保存仅文字配置（不含图片）" : "档案 JSON 已保存");
   }
 
   // Wire up Topbar & Mobile Tabs
@@ -688,7 +743,8 @@
   document.getElementById("btnExport2x").addEventListener("click", () => exportPng(2));
   document.getElementById("btnExport2xAlt").addEventListener("click", () => exportPng(2));
   document.getElementById("btnExport1x").addEventListener("click", () => exportPng(1));
-  document.getElementById("btnSaveJson").addEventListener("click", saveJsonArchive);
+  document.getElementById("btnSaveJson").addEventListener("click", () => saveJsonArchive(false));
+  document.getElementById("btnSaveJsonText").addEventListener("click", () => saveJsonArchive(true));
 
   const jsonInput = document.getElementById("jsonFileInput");
   document.getElementById("btnLoadJson").addEventListener("click", () => jsonInput.click());
@@ -696,24 +752,59 @@
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      showToast("文件读取失败，请重新选择档案");
+      jsonInput.value = "";
+    };
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(reader.result);
-        if (parsed.mode) state.mode = parsed.mode;
-        if (parsed.theme) state.theme = parsed.theme;
-        if (parsed.oc) state.oc = Object.assign(deepClone(DEMO_PRESETS.oc.oc), parsed.oc);
-        if (parsed.friend) state.friend = Object.assign(deepClone(DEMO_PRESETS.friend.friend), parsed.friend);
-        if (parsed.commission) state.commission = Object.assign(deepClone(DEMO_PRESETS.commission.commission), parsed.commission);
+        const parsed = JSON.parse(String(reader.result || ""));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an archive object");
+        const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+        if (!isObj(parsed.oc) && !isObj(parsed.friend) && !isObj(parsed.commission) && !parsed.mode) {
+          throw new Error("no recognizable archive data");
+        }
+        if (["oc", "friend", "commission"].includes(parsed.mode)) state.mode = parsed.mode;
+        if (typeof parsed.theme === "string" && THEMES.some((t) => t.id === parsed.theme)) state.theme = parsed.theme;
+        // Merge onto demo defaults; missing images (text-only archives) fall back to the built-in demo art
+        if (isObj(parsed.oc)) state.oc = Object.assign(deepClone(DEMO_PRESETS.oc.oc), parsed.oc);
+        if (isObj(parsed.friend)) state.friend = Object.assign(deepClone(DEMO_PRESETS.friend.friend), parsed.friend);
+        if (isObj(parsed.commission)) {
+          const merged = Object.assign(deepClone(DEMO_PRESETS.commission.commission), parsed.commission);
+          const demoTiers = DEMO_PRESETS.commission.commission.tiers;
+          if (!Array.isArray(merged.tiers) || !merged.tiers.length) merged.tiers = deepClone(demoTiers);
+          merged.tiers = merged.tiers.slice(0, 6).map((t, i) => {
+            const base = deepClone(demoTiers[i % demoTiers.length]);
+            const tier = isObj(t) ? Object.assign(base, t) : base;
+            if (!tier.thumb) tier.thumb = demoTiers[i % demoTiers.length].thumb;
+            return tier;
+          });
+          state.commission = merged;
+        }
+        // Guard numeric fields that sliders / renderer expect
+        const num = (obj, key, def) => { const v = Number(obj[key]); obj[key] = Number.isFinite(v) ? v : def; };
+        num(state.oc, "portraitZoom", 1); num(state.oc, "portraitX", 0); num(state.oc, "portraitY", 0);
+        num(state.friend, "avatarZoom", 1); num(state.friend, "bannerY", 0);
+        if (!Array.isArray(state.oc.palette) || state.oc.palette.length < 5) state.oc.palette = deepClone(DEMO_PRESETS.oc.oc.palette);
+        if (!Array.isArray(state.oc.radar) || state.oc.radar.length !== 6) state.oc.radar = deepClone(DEMO_PRESETS.oc.oc.radar);
+        if (!state.oc.portrait) state.oc.portrait = DEMO_PRESETS.oc.oc.portrait;
+        if (!state.friend.avatar) state.friend.avatar = DEMO_PRESETS.friend.friend.avatar;
+        if (!state.friend.banner) state.friend.banner = DEMO_PRESETS.friend.friend.banner;
         renderThemeGrid();
         renderCurrentModeForm();
         scheduleRender();
-        showToast("档案读取成功！");
+        showToast(parsed.imagesOmitted ? "档案读取成功（仅文字配置，图片已使用内置示例图）" : "档案读取成功！");
       } catch (err) {
-        showToast("档案格式无效，请选择正确的 JSON 文件");
+        console.warn("Archive load failed:", err);
+        showToast("档案格式无效或文件已损坏，请选择本工具保存的 JSON 档案");
       }
       jsonInput.value = "";
     };
-    reader.readAsText(file, "utf-8");
+    try {
+      reader.readAsText(file, "utf-8");
+    } catch (err) {
+      showToast("文件读取失败，请重新选择档案");
+    }
   });
 
   document.getElementById("btnCloseModal").addEventListener("click", () => {
@@ -739,7 +830,9 @@
       renderCurrentModeForm();
       return renderCard(canvas, state, 1);
     },
-    exportPng
+    exportPng,
+    buildExportFilename,
+    saveJsonArchive
   };
 
   // Init
